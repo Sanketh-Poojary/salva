@@ -1,9 +1,13 @@
 {
   "name": "virasat-volunteer",
   "version": "1.0.0",
-  "description": "Volunteer registration portal for Virasat",
-  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
   "dependencies": {
-    "@neondatabase/serverless": "^0.10.4"
+    "@neondatabase/serverless": "^0.10.4",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.1"
   }
 }
