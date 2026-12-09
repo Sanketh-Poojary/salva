@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Virasat Admin — Volunteer Records</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <!-- PIN Lock Screen -->
+  <div id="pinScreen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-2xl shadow-lg border border-slate-100 overflow-hidden">
+      <div class="bg-amber-700 px-6 py-5 text-white text-center">
+        <h1 class="text-xl font-bold tracking-tight">Virasat Admin Access</h1>
+        <p class="text-amber-100 text-xs mt-1">Enter your 4-digit security PIN to view records</p>
+      </div>
+
+      <form id="pinForm" class="p-6 space-y-4">
+        <div>
+          <label for="pinInput" class="block text-sm font-medium text-slate-700 mb-1">Admin PIN</label>
+          <input 
+            type="password" 
+            id="pinInput" 
+            maxlength="4" 
+            inputmode="numeric"
+            required 
+            placeholder="••••"
+            class="w-full text-center tracking-[0.5em] text-xl font-semibold px-4 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-amber-600 focus:border-amber-600 outline-none transition"
+          />
+        </div>
+
+        <div id="pinError" class="hidden rounded-lg p-3 text-xs font-medium bg-red-50 text-red-700 border border-red-200 text-center"></div>
+
+        <button 
+          type="submit" 
+          id="unlockBtn"
+          class="w-full bg-amber-700 hover:bg-amber-800 text-white font-semibold py-2.5 px-4 rounded-lg shadow-sm transition"
+        >
+          Unlock Records
+        </button>
+
+        <div class="text-center pt-1">
+          <a href="/" class="text-xs text-slate-500 hover:text-amber-700 transition">← Back to Registration Form</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Dashboard (Hidden until PIN 8900 is verified) -->
+  <div id="dashboard" class="hidden max-w-6xl mx-auto p-4 sm:p-8">
+    <!-- Top Header -->
+    <div class="bg-amber-700 rounded-2xl p-6 text-white shadow-md flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight">Virasat Volunteer Records</h1>
+        <p class="text-amber-100 text-sm mt-0.5">Total Registrations: <span id="totalCount" class="font-semibold text-white">0</span></p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="fetchRecords()" class="bg-amber-800 hover:bg-amber-900 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+          Refresh
+        </button>
+        <button onclick="exportCSV()" class="bg-white text-amber-800 hover:bg-amber-50 text-sm font-semibold px-4 py-2 rounded-lg transition">
+          Export CSV
+        </button>
+        <button onclick="logout()" class="bg-amber-900/60 hover:bg-amber-900 text-amber-100 text-sm font-medium px-4 py-2 rounded-lg transition">
+          Lock
+        </button>
+      </div>
+    </div>
+
+    <!-- Search Bar -->
+    <div class="mb-4">
+      <input 
+        type="text" 
+        id="searchInput" 
+        placeholder="Search by name, email, phone, or skills..."
+        class="w-full sm:max-w-md px-4 py-2.5 rounded-lg bg-white border border-slate-300 focus:ring-2 focus:ring-amber-600 focus:border-amber-600 outline-none text-sm shadow-sm"
+      />
+    </div>
+
+    <!-- Records Table -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-100 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+              <th class="py-3.5 px-4">#</th>
+              <th class="py-3.5 px-4">Full Name</th>
+              <th class="py-3.5 px-4">Email</th>
+              <th class="py-3.5 px-4">Phone</th>
+              <th class="py-3.5 px-4">Skills & Interests</th>
+              <th class="py-3.5 px-4">Registered On</th>
+            </tr>
+          </thead>
+          <tbody id="recordsBody" class="divide-y divide-slate-100 text-sm">
+            <!-- Rows injected via JS -->
+          </tbody>
+        </table>
+      </div>
+      <div id="emptyState" class="hidden p-10 text-center text-slate-500 text-sm">
+        No volunteer records found.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentPin = '';
+    let allRecords = [];
+
+    const pinScreen = document.getElementById('pinScreen');
+    const dashboard = document.getElementById('dashboard');
+    const pinForm = document.getElementById('pinForm');
+    const pinError = document.getElementById('pinError');
+    const unlockBtn = document.getElementById('unlockBtn');
+    const recordsBody = document.getElementById('recordsBody');
+    const emptyState = document.getElementById('emptyState');
+    const totalCount = document.getElementById('totalCount');
+    const searchInput = document.getElementById('searchInput');
+
+    pinForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      currentPin = document.getElementById('pinInput').value.trim();
+      await fetchRecords(true);
+    });
+
+    async function fetchRecords(isLogin = false) {
+      if (isLogin) {
+        unlockBtn.disabled = true;
+        unlockBtn.textContent = 'Verifying...';
+        pinError.classList.add('hidden');
+      }
+
+      try {
+        const res = await fetch('/api/admin/records', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin: currentPin })
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || 'Access denied');
+        }
+
+        allRecords = data.records;
+        pinScreen.classList.add('hidden');
+        dashboard.classList.remove('hidden');
+        renderTable(allRecords);
+      } catch (err) {
+        if (isLogin) {
+          pinError.textContent = err.message;
+          pinError.classList.remove('hidden');
+        } else {
+          alert(err.message);
+        }
+      } finally {
+        if (isLogin) {
+          unlockBtn.disabled = false;
+          unlockBtn.textContent = 'Unlock Records';
+        }
+      }
+    }
+
+    function renderTable(records) {
+      totalCount.textContent = records.length;
+      recordsBody.innerHTML = '';
+
+      if (records.length === 0) {
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      records.forEach((rec, index) => {
+        const date = new Date(rec.created_at).toLocaleString('en-IN', {
+          dateStyle: 'medium',
+          timeStyle: 'short'
+        });
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-amber-50/40 transition';
+        tr.innerHTML = `
+          <td class="py-3.5 px-4 text-slate-400 font-medium">${index + 1}</td>
+          <td class="py-3.5 px-4 font-semibold text-slate-800">${escapeHTML(rec.full_name)}</td>
+          <td class="py-3.5 px-4 text-slate-600">${escapeHTML(rec.email)}</td>
+          <td class="py-3.5 px-4 text-slate-600 whitespace-nowrap">${escapeHTML(rec.phone)}</td>
+          <td class="py-3.5 px-4 text-slate-600 max-w-xs">${escapeHTML(rec.skills)}</td>
+          <td class="py-3.5 px-4 text-slate-500 text-xs whitespace-nowrap">${date}</td>
+        `;
+        recordsBody.appendChild(tr);
+      });
+    }
+
+    // Live Search
+    searchInput.addEventListener('input', (e) => {
+      const q = e.target.value.toLowerCase();
+      const filtered = allRecords.filter(r =>
+        r.full_name.toLowerCase().includes(q) ||
+        r.email.toLowerCase().includes(q) ||
+        r.phone.toLowerCase().includes(q) ||
+        r.skills.toLowerCase().includes(q)
+      );
+      renderTable(filtered);
+    });
+
+    // Export CSV
+    function exportCSV() {
+      if (!allRecords.length) return alert('No records to export.');
+      const headers = ['ID', 'Full Name', 'Email', 'Phone', 'Skills', 'Registered At'];
+      const rows = allRecords.map(r => [
+        r.id,
+        `"${r.full_name.replace(/"/g, '""')}"`,
+        `"${r.email.replace(/"/g, '""')}"`,
+        `"${r.phone.replace(/"/g, '""')}"`,
+        `"${r.skills.replace(/"/g, '""')}"`,
+        `"${new Date(r.created_at).toISOString()}"`
+      ]);
+      const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `virasat-volunteers-${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+    }
+
+    function logout() {
+      currentPin = '';
+      allRecords = [];
+      document.getElementById('pinInput').value = '';
+      dashboard.classList.add('hidden');
+      pinScreen.classList.remove('hidden');
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>
