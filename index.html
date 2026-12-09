@@ -79,6 +79,10 @@
       >
         Register as Volunteer
       </button>
+
+      <div class="pt-2 text-center">
+        <a href="/admin.html" class="text-xs text-slate-400 hover:text-amber-700 transition">Admin Login</a>
+      </div>
     </form>
   </main>
 
@@ -90,7 +94,6 @@
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
 
-      // Disable button & show loading state
       submitBtn.disabled = true;
       submitBtn.textContent = 'Submitting...';
       statusMessage.classList.add('hidden');
