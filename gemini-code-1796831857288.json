@@ -1,0 +1,9 @@
+{
+  "name": "virasat-volunteer",
+  "version": "1.0.0",
+  "description": "Volunteer registration portal for Virasat",
+  "type": "module",
+  "dependencies": {
+    "@neondatabase/serverless": "^0.10.4"
+  }
+}
